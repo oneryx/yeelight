@@ -174,12 +174,16 @@ function restore() {
 async function watch() {
     let version = 0;
     for (;;) {
+        const started = Date.now();
         try {
             const res = await fetch(`api/state?wait=${version}`, { cache: 'no-store' });
             await check(res);
             const st = await res.json();
+            if (!Number.isInteger(st.version)) throw new Error('unexpected response');
             version = st.version;
             apply(st);
+            // A reply that comes at once must not turn the loop into a flood.
+            await new Promise((resolve) => setTimeout(resolve, Math.max(0, 500 - (Date.now() - started))));
         } catch (err) {
             version = 0;
             app.server = { ...app.server, loading: false, connected: false };
